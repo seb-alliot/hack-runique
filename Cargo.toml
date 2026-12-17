@@ -11,9 +11,9 @@ publish = false
 members = ["migration"]
 
 [dependencies]
-# Runique depuis le dépôt voisin. Une fois la 4.1 publiée, remplacer `path` par
-# `version`, ici et dans migration/Cargo.toml.
-runique = { path = "../runique/runique", features = ["sqlite", "admin"] }
+# `cargo update -p runique` prend la dernière version de la branche, ici et dans
+# migration/. Une fois la 4.1 publiée, remplacer par `version`.
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["sqlite", "admin"] }
 
 serde = { version = "1", features = ["derive"] }
 chrono = "0.4"

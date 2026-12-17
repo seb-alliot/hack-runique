@@ -9,8 +9,8 @@ name = "migration"
 path = "src/lib.rs"
 
 [dependencies]
-runique = { path = "../../runique/runique", features = ["sqlite"] }
-runique-cli = { path = "../../runique/runique/runique_cli", default-features = false, features = ["sqlite"] }
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["sqlite"] }
+runique-cli = { git = "https://github.com/seb-alliot/runique", branch = "main", default-features = false, features = ["sqlite"] }
 sea-orm-migration = { version = "=2.0.4", features = [
     "runtime-tokio-rustls",
     "sqlx-sqlite",

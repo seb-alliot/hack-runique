@@ -1,10 +1,10 @@
 # hack-runique
 
-Un site de défis de sécurité construit avec Runique. 15 thèmes, 52 niveaux : 37 volontairement troués, et un dernier par thème protégé par Runique, sans faille laissée exprès.
+Un site de défis de sécurité construit avec Runique. 16 thèmes, 56 niveaux : 41 volontairement troués, et un dernier par thème, sauf Délégation, protégé par Runique, sans faille laissée exprès.
 
 ## Lancer
 
-Les commandes se lancent depuis ce dossier, avec le dépôt `runique` à côté.
+Les commandes se lancent depuis ce dossier. Runique vient de la branche `main` de son dépôt GitHub : `cargo update -p runique` pour prendre la dernière version.
 
 ```sh
 runique makemigrations

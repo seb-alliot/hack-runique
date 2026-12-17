@@ -137,6 +137,16 @@ pub async fn regles(mut request: Request) -> AppResult<Response> {
     request.render("regles.html")
 }
 
+pub async fn confidentialite(mut request: Request) -> AppResult<Response> {
+    context_update!(request => { "title" => "Confidentialité" });
+    request.render("confidentialite.html")
+}
+
+pub async fn mentions(mut request: Request) -> AppResult<Response> {
+    context_update!(request => { "title" => "Mentions légales" });
+    request.render("mentions.html")
+}
+
 /// Les technologies du site et, pour un joueur connecté, le signalement d'une
 /// faille.
 pub async fn technologies(mut request: Request) -> AppResult<Response> {

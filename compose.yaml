@@ -1,0 +1,62 @@
+# Le site ne joint ni le réseau local ni le minipc grâce à `pare-feu.sh` :
+# toujours démarrer avec `sudo ./lancer.sh`.
+name: hack
+
+x-durci: &durci
+  # Après un redémarrage de la machine, rien ne repart sans le pare-feu.
+  restart: on-failure
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [hack]
+  # Celui de la box est bloqué par le pare-feu.
+  dns: [1.1.1.1, 9.9.9.9]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  site:
+    <<: *durci
+    image: hack-runique:latest
+    pull_policy: never
+    build: .
+    env_file: .env
+    environment:
+      IP_SERVER: 0.0.0.0
+      PORT: "3100"
+      DB_ENGINE: sqlite
+      DB_NAME: /app/data/hack.db
+      DATABASE_URL: sqlite:///app/data/hack.db?mode=rwc
+    # Pour un essai par SSH, sans le tunnel. Invisible depuis le réseau local.
+    ports: ["127.0.0.1:3100:3100"]
+    volumes: ["donnees:/app/data"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/media:size=64m,uid=10001,gid=10001,mode=0700
+      - /app/prive:size=1m,uid=10001,gid=10001,mode=0700
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
+
+  # Seulement avec `--profile tunnel`, une fois le domaine en place.
+  tunnel:
+    <<: *durci
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.1
+    command: tunnel --no-autoupdate run
+    # TUNNEL_TOKEN, à part : le site n'a pas à le connaître.
+    env_file: tunnel.env
+    depends_on: [site]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+
+networks:
+  hack:
+    driver_opts:
+      com.docker.network.bridge.name: br-hack
+
+volumes:
+  donnees:

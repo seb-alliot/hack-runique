@@ -9,6 +9,8 @@ pub fn routes() -> Routes {
         "/themes/{slug}"   => view!{ pages::theme },       name = "theme",
         "/classement"      => view!{ pages::classement },  name = "classement",
         "/regles"          => view!{ pages::regles },      name = "regles",
+        "/confidentialite" => view!{ pages::confidentialite }, name = "confidentialite",
+        "/mentions-legales" => view!{ pages::mentions },   name = "mentions",
         "/coffre/{nom}"    => view!{ pages::coffre },      name = "coffre",
         "/activer/{jeton}" => view!{ compte::activer },    name = "activer",
         "/deconnexion"     => post(compte::deconnexion),   name = "deconnexion",
@@ -26,7 +28,7 @@ pub fn routes() -> Routes {
         "/connexion",
         "connexion",
         view!(compte::connexion),
-        10,
+        5,
         60,
         vec![Method::POST],
     )

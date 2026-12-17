@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use super::{
-    base64, chemins, html, profil::Profil, redirection, sql, televersement, url, virement,
+    base64, chemins, delegation, html, profil::Profil, redirection, sql, televersement, url,
+    virement,
 };
 
 /// L'hôte officiel du site.
@@ -202,6 +203,30 @@ pub fn jouer(theme: &str, numero: i32, saisie: &Saisie, decor: &Decor) -> Option
             "Connecté à l'administration avec le compte d'installation.",
             "Identifiant ou mot de passe incorrect.",
         ),
+        ("delegation", 1..=4) => {
+            let (reussi, sortie) = match numero {
+                1 => delegation::donner(saisie.champ("droit")),
+                2 => delegation::modifier_article(
+                    saisie.champ("article"),
+                    saisie.champ("proprietaire"),
+                    &decor.pseudo,
+                ),
+                3 => delegation::modifier_fiche(
+                    saisie.champ("bureau"),
+                    saisie.champs.get("prime").map(String::as_str),
+                ),
+                _ => delegation::ajouter_membre(
+                    saisie.champ("groupe"),
+                    saisie.champ("membre"),
+                    &decor.pseudo,
+                ),
+            };
+            Issue {
+                gagne: reussi,
+                sortie,
+                cookie: None,
+            }
+        }
         _ => return None,
     })
 }
@@ -593,6 +618,30 @@ mod tests {
                 2,
                 &[("identifiant", "admin"), ("passe", "admin")],
                 &[("identifiant", "admin"), ("passe", "x")],
+            ),
+            (
+                "delegation",
+                1,
+                &[("droit", "comptes:lire")],
+                &[("droit", "articles:lire")],
+            ),
+            (
+                "delegation",
+                2,
+                &[("article", "7"), ("proprietaire", "renard-12")],
+                &[("article", "7"), ("proprietaire", "directrice")],
+            ),
+            (
+                "delegation",
+                3,
+                &[("bureau", "204"), ("prime", "5000")],
+                &[("bureau", "204")],
+            ),
+            (
+                "delegation",
+                4,
+                &[("groupe", "archives"), ("membre", "renard-12")],
+                &[("groupe", "accueil"), ("membre", "renard-12")],
             ),
         ];
         for (theme, numero, attaque, rate) in cas {

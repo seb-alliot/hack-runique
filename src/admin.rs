@@ -13,6 +13,8 @@ pub fn config(admin: AdminStaging) -> AdminStaging {
     admin
         .site_title("hack-runique")
         .path("/administration/")
+        // Devant le chemin, pour que l'adresse ne se devine pas.
+        .prefix("/gestion-cd1fdaac4b1d")
         .view_site_url("/")
         .with_rate_limiter(RateLimiter::new().max_requests(20).retry_after(600))
         .with_login_guard(LoginGuard::new().max_attempts(5).lockout_secs(600))

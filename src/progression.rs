@@ -55,7 +55,7 @@ pub async fn preparer<C: ConnectionTrait>(db: &C) -> Result<(), DbErr> {
                 .await?;
             }
         }
-        if !connu(theme.slug, theme.dernier()) {
+        if !theme.defi.is_empty() && !connu(theme.slug, theme.dernier()) {
             niveau::ActiveModel {
                 theme: Set(theme.slug.to_string()),
                 numero: Set(theme.dernier()),

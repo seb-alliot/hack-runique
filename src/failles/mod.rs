@@ -3,6 +3,7 @@
 //! mais il n'atteint jamais que les données fictives de l'épreuve.
 pub mod base64;
 pub mod chemins;
+pub mod delegation;
 pub mod html;
 pub mod jeu;
 pub mod profil;

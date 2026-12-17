@@ -12,7 +12,7 @@ pub struct Theme {
     pub protection: &'static str,
     #[serde(skip)]
     pub niveaux: &'static [Fiche],
-    /// L'énoncé du dernier niveau.
+    /// L'énoncé du dernier niveau. Vide, ce niveau n'est pas créé.
     #[serde(skip)]
     pub defi: &'static str,
 }
@@ -482,6 +482,50 @@ pub const THEMES: &[Theme] = &[
                 champs: &[
                     texte("identifiant", "Identifiant", ""),
                     texte("passe", "Mot de passe", ""),
+                ],
+            },
+        ],
+    },
+    Theme {
+        slug: "delegation",
+        titre: "Délégation",
+        resume: "Obtenir un droit que personne ne vous a donné.",
+        // Le dernier niveau attend une administration à part, sans vrai compte.
+        protection: "",
+        defi: "",
+        niveaux: &[
+            Fiche {
+                titre: "Donner ce qu'on n'a pas",
+                enonce: "Vous êtes membre et responsable du groupe `relecture`, à qui vous pouvez donner des droits. Vous avez `articles:lire` et `articles:modifier`. Ouvrez la liste des comptes.",
+                indice: "Un droit s'écrit `table:action`. Le serveur ne regarde pas si vous l'avez.",
+                code: "if groupe.responsable == joueur { groupe.ajouter(recu.droit); }",
+                champs: &[texte("droit", "Droit à donner", "articles:lire")],
+            },
+            Fiche {
+                titre: "Ses propres lignes",
+                enonce: "Votre droit se limite à vos articles. Le 12 est à vous, le 7 est à `directrice`. Modifiez le 7.",
+                indice: "Le nom du propriétaire part avec le formulaire, dans un champ caché. Votre pseudo est dans le profil.",
+                code: "if recu.proprietaire == joueur.pseudo { article.enregistrer(); }",
+                champs: &[
+                    texte("article", "Numéro de l'article", "7"),
+                    cache("proprietaire", "directrice"),
+                ],
+            },
+            Fiche {
+                titre: "La colonne cachée",
+                enonce: "Vous pouvez modifier votre fiche, sauf la colonne `prime`, retirée de la page. Donnez-vous une prime d'au moins 1 000.",
+                indice: "Ajoutez un champ au formulaire avec les outils du navigateur.",
+                code: "page.retirer(\"prime\");\nfiche.enregistrer(recu); // toutes les colonnes",
+                champs: &[texte("bureau", "Bureau", "204")],
+            },
+            Fiche {
+                titre: "Le responsable déchu",
+                enonce: "Hier, vous étiez administrateur et responsable du groupe `archives`, le seul à lire le coffre. On vous a retiré votre rang et votre place dans le groupe. Rouvrez le coffre.",
+                indice: "Qui est encore responsable du groupe `archives` ? Votre pseudo est dans le profil.",
+                code: "if groupe.responsable == joueur { groupe.membres.ajouter(recu.membre); }",
+                champs: &[
+                    texte("groupe", "Groupe", "accueil"),
+                    texte("membre", "Membre à ajouter", "lea"),
                 ],
             },
         ],

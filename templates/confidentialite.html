@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Confidentialité</h1>
+<p>Ce que hack-runique garde sur vous, pourquoi, et pour combien de temps. Dernière mise à jour : 17 décembre 2026.</p>
+
+<h2>Responsable</h2>
+<p>Sébastien Alliot, à titre personnel et non professionnel. Contact : <a href="mailto:runique.framework.web@gmail.com">runique.framework.web@gmail.com</a>.</p>
+
+<h2>Données gardées</h2>
+<ul>
+    <li>Votre compte : identifiant, courriel, mot de passe haché, dates de création et d'activation.</li>
+    <li>Votre profil de joueur : pseudo et choix d'apparaître ou non dans les classements.</li>
+    <li>Vos parties : niveaux commencés et réussis, temps, essais, points, et l'attaque qui a réussi.</li>
+    <li>Sur les niveaux Runique : chaque tentative, même ratée, et les failles que vous y signalez.</li>
+    <li>Les failles que vous signalez depuis la page Technologies.</li>
+</ul>
+<p>Une image envoyée dans une épreuve n'est pas gardée. N'écrivez jamais un vrai mot de passe ni une information personnelle dans une épreuve : ils seraient enregistrés avec l'attaque.</p>
+<p>Votre adresse IP sert à limiter le nombre de requêtes et de connexions ratées. Le site ne l'enregistre pas dans sa base.</p>
+
+<h2>Utilisation</h2>
+<ul>
+    <li>Compte, parties et classement : fournir le jeu auquel vous vous inscrivez (exécution du contrat).</li>
+    <li>Tentatives et failles signalées : corriger Runique et les bibliothèques du site (intérêt légitime).</li>
+    <li>Adresse IP et journaux : protéger le site contre les abus (intérêt légitime).</li>
+</ul>
+<p>Le courriel est obligatoire : il sert à activer le compte et à changer un mot de passe oublié. Les autres joueurs ne voient que votre pseudo et vos résultats, et seulement si vous apparaissez au classement. Rien n'est vendu et il n'y a ni publicité ni mesure d'audience.</p>
+
+<h2>Cookies</h2>
+<ul>
+    <li><code>id</code> : votre session. Sans lui, pas de connexion ni de formulaire.</li>
+    <li><code>epreuve</code> : posé par certains niveaux pour que vous le modifiiez. Il disparaît à la fermeture du navigateur.</li>
+</ul>
+<p>Ils sont nécessaires au jeu : aucun accord n'est donc demandé.</p>
+
+<h2>Durées</h2>
+<table>
+    <thead><tr><th>Donnée</th><th>Durée</th></tr></thead>
+    <tbody>
+        <tr><td>Compte jamais activé</td><td>Supprimé après 24 heures</td></tr>
+        <tr><td>Compte activé, parties et tentatives</td><td>Jusqu'à la suppression du compte</td></tr>
+        <tr><td>Faille signalée depuis Technologies</td><td>Gardée sans lien avec vous après la suppression du compte</td></tr>
+        <tr><td>Session d'un joueur connecté</td><td>24 heures sans activité</td></tr>
+        <tr><td>Session d'un visiteur</td><td>5 minutes sans activité</td></tr>
+        <tr><td>Journaux du serveur</td><td>30 Mo au plus, les plus anciens étant effacés</td></tr>
+    </tbody>
+</table>
+
+<h2>Prestataires</h2>
+<p>La base se trouve sur un serveur personnel, au domicile du responsable, en France. Deux sociétés américaines interviennent aussi :</p>
+<ul>
+    <li>Cloudflare reçoit toutes les requêtes, adresse IP comprise, les déchiffre, puis les transmet au serveur.</li>
+    <li>Google (Gmail) envoie les courriels d'activation et de changement de mot de passe.</li>
+</ul>
+<p>Ces transferts reposent sur le cadre de protection des données entre l'Union européenne et les États-Unis (Data Privacy Framework), auquel ces deux sociétés adhèrent.</p>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez demander l'accès à vos données, leur correction, leur effacement, leur limitation ou leur copie, et vous opposer à leur utilisation. Écrivez à l'adresse ci-dessus : la réponse arrive sous un mois.</p>
+<p>La suppression du compte se fait aussi depuis le profil, avec effet immédiat.</p>
+<p>Si la réponse ne vous convient pas, vous pouvez saisir la <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">CNIL</a>.</p>
+{% endblock %}

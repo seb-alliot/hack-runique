@@ -1,6 +1,8 @@
 //! Inscription, connexion, profil.
+use std::net::IpAddr;
+
 use runique::{
-    auth::Rang,
+    auth::{LoginGuard, Rang},
     prelude::{
         runique_users::{Column as CompteColonne, Entity as Compte},
         *,
@@ -19,8 +21,34 @@ use crate::{
 const JOUR: std::time::Duration = std::time::Duration::from_secs(86_400);
 const HEURE: std::time::Duration = std::time::Duration::from_secs(3_600);
 
-/// Supprime les comptes jamais activés, au démarrage puis toutes les heures.
+/// Cinq échecs d'une adresse sur un compte : dix minutes sans connexion.
+static GARDE: LazyLock<LoginGuard> =
+    LazyLock::new(|| LoginGuard::new().max_attempts(5).lockout_secs(600));
+
+/// Un compte vu d'une adresse : se tromper exprès ne bloque pas les autres.
+/// En IPv6, un abonné a tout un /64. L'identifiant est coupé, car il reste en
+/// mémoire.
+fn cle_de_connexion(identifiant: &str, ip: IpAddr) -> String {
+    let reseau = match ip.to_canonical() {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}", s[0], s[1], s[2], s[3])
+        }
+    };
+    let compte: String = identifiant
+        .trim()
+        .to_lowercase()
+        .chars()
+        .take(100)
+        .collect();
+    format!("{reseau} {compte}")
+}
+
+/// Supprime les comptes jamais activés, au démarrage puis toutes les heures,
+/// et oublie les échecs de connexion périmés.
 pub fn demarrer_nettoyage(db: DatabaseConnection) {
+    GARDE.spawn_cleanup(std::time::Duration::from_secs(600));
     tokio::spawn(async move {
         let mut passage = tokio::time::interval(HEURE);
         loop {
@@ -129,7 +157,10 @@ pub async fn activer(Path(jeton): Path<String>, request: Request) -> AppResult<R
     Ok(vers("/connexion"))
 }
 
-pub async fn connexion(mut request: Request) -> AppResult<Response> {
+pub async fn connexion(
+    Extension(ClientIp(ip)): Extension<ClientIp>,
+    mut request: Request,
+) -> AppResult<Response> {
     if request.user.is_some() {
         return Ok(vers("/themes"));
     }
@@ -143,14 +174,20 @@ pub async fn connexion(mut request: Request) -> AppResult<Response> {
     };
     let identifiant = form.cleaned::<String>("username").unwrap_or_default();
     let passe = form.cleaned::<String>("password").unwrap_or_default();
-    if let Some(compte) = authenticate_user(&request.engine.db, &identifiant, &passe).await {
+    let cle = cle_de_connexion(&identifiant, ip);
+    let message = if let Some(reste) = GARDE.remaining_lockout_secs(&cle) {
+        format!(
+            "Trop d'échecs. Réessayez dans {} min.",
+            reste.div_ceil(60).max(1)
+        )
+    } else if let Some(compte) = authenticate_user(&request.engine.db, &identifiant, &passe).await {
+        GARDE.record_success(&cle);
         return ouvrir_session(&request, &compte).await;
-    }
-    erreur(
-        form.forms_mut(),
-        "password",
-        "Identifiant ou mot de passe incorrect.",
-    );
+    } else {
+        GARDE.record_failure(&cle);
+        "Identifiant ou mot de passe incorrect.".to_string()
+    };
+    erreur(form.forms_mut(), "password", &message);
     context_update!(request => { "title" => "Connexion", "connexion_form" => &form });
     request.render("auth/connexion.html")
 }
@@ -265,4 +302,33 @@ async fn supprimer(
     logout(&request.session, None).await?;
     success!(request.notices => "Compte supprimé.");
     Ok(Ok(vers("/")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cle_de_connexion;
+
+    fn cle(identifiant: &str, ip: &str) -> String {
+        cle_de_connexion(identifiant, ip.parse().unwrap())
+    }
+
+    #[test]
+    fn un_compte_vu_d_une_adresse_a_une_seule_cle() {
+        assert_eq!(
+            cle(" Lea ", "203.0.113.9"),
+            cle("lea", "::ffff:203.0.113.9")
+        );
+        assert_eq!(
+            cle("lea", "2001:db8:1:2::1"),
+            cle("lea", "2001:db8:1:2:9::7")
+        );
+        assert_ne!(cle("lea", "203.0.113.9"), cle("lea", "203.0.113.8"));
+        assert_ne!(cle("lea", "203.0.113.9"), cle("max", "203.0.113.9"));
+        assert_ne!(cle("lea", "2001:db8:1:2::1"), cle("lea", "2001:db8:1:3::1"));
+    }
+
+    #[test]
+    fn un_identifiant_geant_est_coupe() {
+        assert!(cle(&"a".repeat(1_000_000), "203.0.113.9").len() < 150);
+    }
 }
