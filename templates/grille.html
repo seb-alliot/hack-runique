@@ -1,0 +1,12 @@
+<ul class="grille">
+    {% for carte in themes %}
+    <li>
+        <a href="/themes/{{ carte.theme.slug }}">
+            <span class="compte">{{ carte.reussis }}/{{ carte.total }}</span>
+            <strong>{{ carte.theme.titre }}</strong>
+            <span>{{ carte.theme.resume }}</span>
+            <progress value="{{ carte.reussis }}" max="{{ carte.total }}"></progress>
+        </a>
+    </li>
+    {% endfor %}
+</ul>

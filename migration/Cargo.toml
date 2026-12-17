@@ -1,0 +1,19 @@
+[package]
+name = "migration"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "migration"
+path = "src/lib.rs"
+
+[dependencies]
+runique = { path = "../../runique/runique", features = ["sqlite"] }
+runique-cli = { path = "../../runique/runique/runique_cli", default-features = false, features = ["sqlite"] }
+sea-orm-migration = { version = "=2.0.4", features = [
+    "runtime-tokio-rustls",
+    "sqlx-sqlite",
+] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+async-trait = "0.1"

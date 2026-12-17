@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Technologies</h1>
+<p>Voici ce qui fait tourner ce site, avec les versions exactes. Une faille trouvée ici peut venir de Runique ou d'une de ces bibliothèques.</p>
+<table>
+    <thead><tr><th>Nom</th><th>Version</th><th>Rôle</th></tr></thead>
+    <tbody>
+        {% for t in technos %}
+        <tr>
+            <td><a href="{{ t.depot }}" rel="noopener">{{ t.nom }}</a></td>
+            <td>{{ t.version }}</td>
+            <td>{{ t.role }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<h2>Signaler une faille</h2>
+<p>Seule l'équipe du site lit les signalements. Une fois la faille rejouée, nous prévenons le projet concerné.</p>
+<ul>
+    <li>Ne la publiez pas avant qu'elle soit corrigée.</li>
+    <li>Donnez la requête envoyée et la réponse reçue.</li>
+    <li>Une faille qui bloque ou sature un serveur se teste chez vous, pas ici.</li>
+</ul>
+{% if faille_form %}
+<section class="labo">
+    <form method="post">
+        {% form.faille_form %}
+        <button type="submit">Signaler</button>
+    </form>
+</section>
+{% else %}
+<p><a class="bouton" href='{% link "connexion" %}'>Se connecter pour signaler</a></p>
+{% endif %}
+{% endblock %}

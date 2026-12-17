@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="carte etroite">
+<h1>Mot de passe oublié</h1>
+<form method="post">
+    {% form.forgot_form %}
+    <button type="submit">Recevoir un lien</button>
+</form>
+</div>
+{% endblock %}

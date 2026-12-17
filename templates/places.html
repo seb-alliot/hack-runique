@@ -1,0 +1,10 @@
+<table>
+    <thead><tr><th>Rang</th><th>Pseudo</th><th>Niveaux</th><th>Points</th></tr></thead>
+    <tbody>
+        {% for place in places %}
+        <tr{% if place.moi %} class="moi"{% endif %}>
+            <td>{{ place.rang }}</td><td>{{ place.pseudo }}</td><td>{{ place.reussis }}</td><td>{{ place.points }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>

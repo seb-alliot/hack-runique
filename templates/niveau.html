@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="fil"><a href="/themes/{{ theme.slug }}">{{ theme.titre }}</a> · niveau {{ niveau.numero }} · {{ niveau.points }} pts</p>
+<h1>{{ niveau.titre }}{% if reussie %} <span class="etat">réussi</span>{% endif %}</h1>
+<div class="plan">
+<div>
+<div class="enonce">{{ niveau.enonce | markdown }}</div>
+
+{% if niveau.runique %}
+<div class="protection">{{ theme.protection | markdown }}</div>
+{% else %}
+<h2>Le code</h2>
+<pre><code>{{ code }}</code></pre>
+{% endif %}
+
+<section class="labo">
+    <h2>L'épreuve</h2>
+    {% if niveau.runique %}
+        {% if constat %}<pre>{{ constat }}</pre>{% endif %}
+        {% if essai_form %}
+        <form method="post"{% if multipart %} enctype="multipart/form-data"{% endif %}>
+            {% form.essai_form %}
+            <button type="submit">Envoyer</button>
+        </form>
+        {% endif %}
+        {% if saisie_brute %}
+        <form method="post">
+            {% csrf %}
+            <label for="page_html">HTML de la page</label>
+            <textarea id="page_html" name="page_html" rows="6" maxlength="4000">{{ html_brut }}</textarea>
+            <button type="submit">Afficher</button>
+        </form>
+        {% endif %}
+        {% if jeton_absent %}
+        <form method="post">
+            <button type="submit">Envoyer sans jeton</button>
+        </form>
+        {% endif %}
+        {% if redirige %}
+        <form method="get">
+            <label for="suite">Adresse de redirection</label>
+            <input id="suite" name="suite" value="/themes">
+            <button type="submit">Suivre</button>
+        </form>
+        {% endif %}
+    {% else %}
+        <form method="post">
+            {% csrf %}
+            <input type="hidden" name="jouer" value="1">
+            {% for champ in champs %}
+                {% if champ.genre == "hidden" %}
+                <input type="hidden" name="{{ champ.nom }}" value="{{ champ.valeur }}">
+                {% else %}
+                <label for="champ-{{ champ.nom }}">{{ champ.libelle }}</label>
+                {% if champ.genre == "textarea" %}
+                <textarea id="champ-{{ champ.nom }}" name="{{ champ.nom }}" rows="4" maxlength="2000">{{ champ.valeur }}</textarea>
+                {% else %}
+                <input id="champ-{{ champ.nom }}" name="{{ champ.nom }}" value="{{ champ.valeur }}" autocomplete="off">
+                {% endif %}
+                {% endif %}
+            {% endfor %}
+            <button type="submit">Envoyer</button>
+        </form>
+    {% endif %}
+    {% if joue %}
+    <pre class="sortie">{{ sortie }}</pre>
+    {% endif %}
+    {% if flag %}
+    <p class="flag">{{ flag }}</p>
+    {% endif %}
+</section>
+
+{% if niveau.runique %}
+<section>
+    <h2>Signaler une faille</h2>
+    <p>Vous êtes passé sans obtenir de flag ? Racontez comment. Les attaques envoyées à ce niveau sont enregistrées.</p>
+    <form method="post">
+        {% form.signalement_form %}
+        <button type="submit">Signaler</button>
+    </form>
+</section>
+{% endif %}
+
+</div>
+<aside>
+<section class="carte">
+    <h2>Le flag</h2>
+    <form method="post">
+        {% form.flag_form %}
+        <button type="submit">Valider</button>
+    </form>
+    <details>
+        <summary>Un indice</summary>
+        <div>{{ niveau.indice | markdown }}</div>
+    </details>
+</section>
+
+{% if temps %}
+<section>
+<h2>Meilleurs temps</h2>
+<table>
+    <thead><tr><th>Rang</th><th>Pseudo</th><th>Temps</th><th>Essais</th></tr></thead>
+    <tbody>
+        {% for t in temps %}
+        <tr{% if t.moi %} class="moi"{% endif %}><td>{{ t.rang }}</td><td>{{ t.pseudo }}</td><td>{{ t.duree }}</td><td>{{ t.essais }}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</section>
+{% endif %}
+{% if not chrono %}
+<p class="note">Le classement des temps est facultatif : il s'active dans <a href='{% link "profil" %}'>le profil</a>.</p>
+{% endif %}
+
+</aside>
+</div>
+
+{% if niveau.runique and html_brut %}
+<section class="brut">
+    <h2>Votre page</h2>
+    {{ html_brut | safe }}
+</section>
+{% endif %}
+{% endblock %}

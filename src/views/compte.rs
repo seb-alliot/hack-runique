@@ -1,0 +1,268 @@
+//! Inscription, connexion, profil.
+use runique::{
+    auth::Rang,
+    prelude::{
+        runique_users::{Column as CompteColonne, Entity as Compte},
+        *,
+    },
+};
+use sea_orm::SqlErr;
+
+use super::{joueur_connecte, niveau::erreur, vers};
+use crate::{
+    entities::joueur,
+    forms::{ConnexionForm, InscriptionForm, ProfilForm, SuppressionForm},
+    progression,
+};
+
+/// La durée du lien d'activation, et d'un compte qui ne l'a pas ouvert.
+const JOUR: std::time::Duration = std::time::Duration::from_secs(86_400);
+const HEURE: std::time::Duration = std::time::Duration::from_secs(3_600);
+
+/// Supprime les comptes jamais activés, au démarrage puis toutes les heures.
+pub fn demarrer_nettoyage(db: DatabaseConnection) {
+    tokio::spawn(async move {
+        let mut passage = tokio::time::interval(HEURE);
+        loop {
+            passage.tick().await;
+            match supprimer_jamais_actives(&db).await {
+                Ok(0) => {}
+                Ok(nombre) => tracing::info!(nombre, "comptes jamais activés supprimés"),
+                Err(e) => tracing::error!(erreur = %e, "comptes jamais activés non supprimés"),
+            }
+        }
+    });
+}
+
+/// Un compte désactivé par l'équipe garde sa date d'activation : il reste.
+async fn supprimer_jamais_actives(db: &DatabaseConnection) -> Result<u64, DbErr> {
+    let limite = Utc::now().naive_utc() - JOUR;
+    let supprimes = Compte::delete_many()
+        .filter(CompteColonne::ActivatedAt.is_null())
+        .filter(CompteColonne::CreatedAt.lt(limite))
+        .filter(CompteColonne::IsSuperuser.eq(false))
+        .filter(CompteColonne::IsDirigeant.eq(false))
+        .filter(CompteColonne::IsAdmin.eq(false))
+        .exec(db)
+        .await?;
+    Ok(supprimes.rows_affected)
+}
+
+pub async fn inscription(mut request: Request) -> AppResult<Response> {
+    if request.user.is_some() {
+        return Ok(vers("/themes"));
+    }
+    let form: InscriptionForm = request.form("inscription");
+    let mut form = match ValidationForm::try_form(form, &request).await {
+        Ok(valide) => valide.into_form(),
+        Err(form) => {
+            context_update!(request => { "title" => "Inscription", "inscription_form" => &form });
+            return request.render("auth/inscription.html");
+        }
+    };
+
+    // Sans mailer, personne ne recevrait le lien : le compte est actif de suite.
+    let par_courriel = mailer_configured();
+    let compte = match form.creer(&request.engine.db, !par_courriel).await {
+        Ok(compte) => compte,
+        Err(e) => {
+            form.forms_mut().database_error(&e);
+            context_update!(request => { "title" => "Inscription", "inscription_form" => &form });
+            return request.render("auth/inscription.html");
+        }
+    };
+    if par_courriel {
+        envoyer_activation(&request, &compte).await?;
+        success!(request.notices => "Compte créé. Ouvrez le lien reçu par courriel dans les 24 heures pour l'activer.");
+        return Ok(vers("/connexion"));
+    }
+    ouvrir_session(&request, &compte).await
+}
+
+async fn envoyer_activation(request: &Request, compte: &runique_users::Model) -> AppResult<()> {
+    let echec = |message: &str| {
+        Box::new(AppError::new(ErrorContext::generic(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            message,
+        )))
+    };
+    let jeton = reset_token::generate(&request.engine.db, compte.id, JOUR)
+        .await
+        .map_err(|_| echec("jeton d'activation non créé"))?;
+    let base = request
+        .public_url()
+        .ok_or_else(|| echec("adresse publique absente"))?;
+    let envoi = Email::new()
+        .to(compte.email.clone())
+        .subject("Activez votre compte hack-runique")
+        .html(format!(
+            "<p>Bonjour,</p><p><a href=\"{base}/activer/{jeton}\">Activer mon compte</a></p>\
+             <p>Ce lien est valable 24 heures. Sans activation, le compte est ensuite supprimé.</p>"
+        ))
+        .send()
+        .await;
+    if let Err(e) = envoi {
+        tracing::error!(erreur = %e, "courriel d'activation non envoyé");
+    }
+    Ok(())
+}
+
+/// Connecte, puis montre au joueur le pseudo qui lui a été donné.
+async fn ouvrir_session(request: &Request, compte: &runique_users::Model) -> AppResult<Response> {
+    if login(&request.session, compte, None, false).await.is_err() {
+        warning!(request.notices => "Compte prêt : connectez-vous.");
+        return Ok(vers("/connexion"));
+    }
+    let joueur = progression::joueur_du_compte(&request.engine.db, compte.id).await?;
+    success!(request.notices => format!("Bienvenue, {}. Ce pseudo se change dans le profil.", joueur.pseudo));
+    Ok(vers("/themes"))
+}
+
+pub async fn activer(Path(jeton): Path<String>, request: Request) -> AppResult<Response> {
+    let db = request.engine.db.clone();
+    if let Some(id) = reset_token::consume(&db, &jeton).await
+        && let Some(compte) = BuiltinUserEntity::activate_account(&db, id).await?
+    {
+        return ouvrir_session(&request, &compte).await;
+    }
+    warning!(request.notices => "Ce lien d'activation est invalide, expiré ou déjà utilisé.");
+    Ok(vers("/connexion"))
+}
+
+pub async fn connexion(mut request: Request) -> AppResult<Response> {
+    if request.user.is_some() {
+        return Ok(vers("/themes"));
+    }
+    let form: ConnexionForm = request.form("connexion");
+    let mut form = match ValidationForm::try_form(form, &request).await {
+        Ok(valide) => valide.into_form(),
+        Err(form) => {
+            context_update!(request => { "title" => "Connexion", "connexion_form" => &form });
+            return request.render("auth/connexion.html");
+        }
+    };
+    let identifiant = form.cleaned::<String>("username").unwrap_or_default();
+    let passe = form.cleaned::<String>("password").unwrap_or_default();
+    if let Some(compte) = authenticate_user(&request.engine.db, &identifiant, &passe).await {
+        return ouvrir_session(&request, &compte).await;
+    }
+    erreur(
+        form.forms_mut(),
+        "password",
+        "Identifiant ou mot de passe incorrect.",
+    );
+    context_update!(request => { "title" => "Connexion", "connexion_form" => &form });
+    request.render("auth/connexion.html")
+}
+
+/// POST seulement, avec le jeton CSRF : un lien ne doit pas déconnecter.
+pub async fn deconnexion(request: Request) -> AppResult<Response> {
+    if !request.prisme.csrf_valid {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+    logout(&request.session, None).await?;
+    Ok(vers("/"))
+}
+
+pub async fn profil(mut request: Request) -> AppResult<Response> {
+    let Some(joueur) = joueur_connecte(&request).await? else {
+        return Ok(vers("/connexion"));
+    };
+    let mut profil_form: ProfilForm = request.form("profil");
+    if !profil_form.is_submitted() {
+        profil_form
+            .add_value("pseudo", &joueur.pseudo)
+            .add_value("au_classement", &joueur.au_classement.to_string())
+            .add_value("chrono", &joueur.chrono.to_string());
+    }
+    let profil_form = match ValidationForm::try_form(profil_form, &request).await {
+        Ok(valide) => {
+            let mut form = valide.into_form();
+            match enregistrer_profil(&request.engine.db, joueur, &form).await {
+                Ok(()) => {
+                    success!(request.notices => "Profil enregistré.");
+                    return Ok(vers("/profil"));
+                }
+                Err(e) if matches!(e.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
+                    erreur(form.forms_mut(), "pseudo", "Ce pseudo est déjà pris.");
+                }
+                Err(e) => form.forms_mut().database_error(&e),
+            }
+            form
+        }
+        Err(form) => form,
+    };
+    let suppression: SuppressionForm = request.form("suppression");
+    let suppression = match ValidationForm::try_form(suppression, &request).await {
+        Ok(valide) => {
+            let mut form = valide.into_form();
+            match supprimer(&request, &form).await? {
+                Ok(reponse) => return Ok(reponse),
+                Err(message) => erreur(form.forms_mut(), "password", message),
+            }
+            form
+        }
+        Err(form) => form,
+    };
+    context_update!(request => {
+        "title" => "Profil",
+        "profil_form" => &profil_form,
+        "suppression_form" => &suppression,
+    });
+    request.render("profil.html")
+}
+
+async fn enregistrer_profil(
+    db: &ADb,
+    joueur: joueur::Model,
+    form: &ProfilForm,
+) -> Result<(), DbErr> {
+    let pseudo = form.cleaned::<String>("pseudo").unwrap_or_default();
+    let mut ligne: joueur::ActiveModel = joueur.into();
+    ligne.pseudo = Set(pseudo.trim().to_string());
+    ligne.au_classement = Set(form.cleaned::<bool>("au_classement").unwrap_or(false));
+    ligne.chrono = Set(form.cleaned::<bool>("chrono").unwrap_or(false));
+    ligne.update(db).await?;
+    Ok(())
+}
+
+/// Supprime le compte, et avec lui son joueur, ses parties et ses tentatives
+/// (`ON DELETE CASCADE`). Ses signalements restent, sans joueur.
+/// `Err(message)` : refusé, rien n'est supprimé.
+async fn supprimer(
+    request: &Request,
+    form: &SuppressionForm,
+) -> AppResult<Result<Response, &'static str>> {
+    let Some(connecte) = request.user.as_ref() else {
+        return Ok(Ok(vers("/connexion")));
+    };
+    let db = &request.engine.db;
+    let passe = form.cleaned::<String>("password").unwrap_or_default();
+    let compte = authenticate_user(db, &connecte.username, &passe)
+        .await
+        .filter(|compte| compte.id == connecte.id);
+    let Some(compte) = compte else {
+        return Ok(Err("Mot de passe incorrect."));
+    };
+    if !matches!(Rang::from(&compte), Rang::Lambda) {
+        return Ok(Err("Un compte de l'équipe ne se supprime pas d'ici."));
+    }
+    // Le rang est revérifié dans l'écriture : une promotion entre-temps ne
+    // supprime rien.
+    let supprime = Compte::delete_many()
+        .filter(CompteColonne::Id.eq(compte.id))
+        .filter(CompteColonne::IsSuperuser.eq(false))
+        .filter(CompteColonne::IsDirigeant.eq(false))
+        .filter(CompteColonne::IsAdmin.eq(false))
+        .exec(db)
+        .await?;
+    if supprime.rows_affected != 1 {
+        return Ok(Err("Le compte n'a pas pu être supprimé."));
+    }
+    if let Err(e) = request.engine.close_user_sessions(compte.id).await {
+        tracing::warn!(erreur = %e, "sessions du compte supprimé non fermées");
+    }
+    logout(&request.session, None).await?;
+    success!(request.notices => "Compte supprimé.");
+    Ok(Ok(vers("/")))
+}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="carte etroite">
+<h1>Connexion</h1>
+<form method="post">
+    {% form.connexion_form %}
+    <button type="submit">Entrer</button>
+</form>
+<p><a href='{% link "forgot_password" %}'>Mot de passe oublié</a> · <a href='{% link "inscription" %}'>Inscription</a></p>
+</div>
+{% endblock %}

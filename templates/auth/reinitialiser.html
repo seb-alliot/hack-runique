@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="carte etroite">
+<h1>Nouveau mot de passe</h1>
+{% if reset_done %}
+<p>Mot de passe changé. <a href='{% link "connexion" %}'>Connexion</a></p>
+{% else %}
+<form method="post">
+    {% form.reset_form %}
+    <button type="submit">Changer</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

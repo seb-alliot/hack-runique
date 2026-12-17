@@ -1,0 +1,9 @@
+/target/
+*.db
+*.sqlite
+.env
+/migration/src/errors/
+/migration/.runique/
+/media/*
+/prive/
+/DEPLOIEMENT.md

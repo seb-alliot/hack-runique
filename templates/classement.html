@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Classement</h1>
+{% if places %}
+{% include "places.html" %}
+{% else %}
+<p>Personne n'a encore réussi de niveau. La première place est libre.</p>
+{% endif %}
+<p class="note">Les meilleurs temps se lisent sur la page de chaque niveau.</p>
+{% endblock %}

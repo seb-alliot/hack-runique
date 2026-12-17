@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="carte etroite">
+<h1>Inscription</h1>
+<p>Un pseudo vous sera attribué au hasard : c'est lui que verront les autres.</p>
+<form method="post">
+    {% form.inscription_form %}
+    <button type="submit">Créer le compte</button>
+</form>
+<p>Déjà inscrit ? <a href='{% link "connexion" %}'>Connexion</a></p>
+</div>
+{% endblock %}

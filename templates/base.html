@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} · hack-runique</title>
+    <link rel="stylesheet" href='{% static "css/site.css" %}'>
+</head>
+<body>
+    <header class="entete">
+        <a class="marque" href='{% link "accueil" %}'>hack<b>·</b>runique</a>
+        <nav>
+            <a href='{% link "themes" %}'{% if current_path is starting_with(pat="/themes") %} aria-current="true"{% endif %}>Thèmes</a>
+            <a href='{% link "classement" %}'{% if current_path == "/classement" %} aria-current="true"{% endif %}>Classement</a>
+            <a href='{% link "regles" %}'{% if current_path == "/regles" %} aria-current="true"{% endif %}>Règles</a>
+            {% if current_user %}
+                <a href='{% link "profil" %}'{% if current_path == "/profil" %} aria-current="true"{% endif %}>Profil</a>
+                <form method="post" action='{% link "deconnexion" %}'>
+                    {% csrf %}
+                    <button class="lien" type="submit">Quitter</button>
+                </form>
+            {% else %}
+                <a href='{% link "connexion" %}'>Connexion</a>
+                <a class="bouton" href='{% link "inscription" %}'>Jouer</a>
+            {% endif %}
+        </nav>
+    </header>
+    <main>
+        {% messages %}
+        {% block content %}{% endblock %}
+    </main>
+    <footer>Attaquez les épreuves, pas les autres joueurs. <a href='{% link "regles" %}'>Les règles</a> · <a href='{% link "technologies" %}'>Technologies</a></footer>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="fil"><a href='{% link "themes" %}'>Thèmes</a></p>
+<h1>{{ theme.titre }}</h1>
+<p>{{ theme.resume }}</p>
+<ol class="echelle">
+    {% for n in niveaux %}
+    <li class="{% if n.reussi %}reussi{% elif n.ouvert %}ouvert{% else %}ferme{% endif %}{% if n.runique %} runique{% endif %}">
+        <span class="numero">{{ n.numero }}</span>
+        {% if n.ouvert %}<a href="/themes/{{ theme.slug }}/{{ n.numero }}">{{ n.titre }}</a>{% else %}<span>{{ n.titre }}</span>{% endif %}
+        <span class="etat">{% if n.reussi %}réussi{% if n.duree %} en {{ n.duree }}{% endif %}{% elif n.ouvert %}ouvert{% else %}fermé{% endif %}</span>
+        <span>{{ n.points }} pts</span>
+    </li>
+    {% endfor %}
+</ol>
+{% endblock %}

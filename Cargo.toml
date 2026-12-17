@@ -1,0 +1,25 @@
+[package]
+name = "hack"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+# Le site et sa crate `migration` partagent un workspace : SeaORM n'est compilé
+# qu'une fois, et les features de clé primaire valent pour les deux.
+[workspace]
+members = ["migration"]
+
+[dependencies]
+# Runique depuis le dépôt voisin. Une fois la 4.1 publiée, remplacer `path` par
+# `version`, ici et dans migration/Cargo.toml.
+runique = { path = "../runique/runique", features = ["sqlite", "admin"] }
+
+serde = { version = "1", features = ["derive"] }
+chrono = "0.4"
+# Le prélude de Runique fournit `Hmac` mais pas `KeyInit`, nécessaire pour la clé.
+hmac = "0.13"
+
+# Versions exactes avec lesquelles Runique est construit.
+sea-orm = "=2.0.4"
+sea-orm-migration = "=2.0.4"

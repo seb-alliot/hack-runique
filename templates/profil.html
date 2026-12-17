@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="carte etroite">
+<h1>Profil</h1>
+<form method="post">
+    {% form.profil_form %}
+    <button type="submit">Enregistrer</button>
+</form>
+<details>
+    <summary>Supprimer mon compte</summary>
+    <p>Vos parties, vos points et vos tentatives seront supprimés avec lui. Les failles signalées depuis la page Technologies restent, sans lien avec vous.</p>
+    <form method="post">
+        {% form.suppression_form %}
+        <button class="danger" type="submit">Supprimer définitivement</button>
+    </form>
+</details>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="accroche">
+    <div>
+    <h1>Cassez les premiers niveaux.<br>Essayez de casser le dernier.</h1>
+    <p>Chaque thème commence par un code volontairement troué. Un flag ouvre le niveau suivant. Au dernier, le code est celui de Runique, sans faille laissée exprès. Il y a {{ nb_niveaux }} niveaux en tout.</p>
+    <p><a class="bouton" href='{% link "themes" %}'>Choisir un thème</a></p>
+    </div>
+    <ol class="montee" aria-hidden="true">
+        <li><code>pseudo = '…'</code><span>Aucun filtre</span></li>
+        <li><code>replace("--", "")</code><span>Un filtre</span></li>
+        <li><code>sans OR ni espace</code><span>Deux filtres</span></li>
+        <li class="runique"><code>search!(…)</code><span>Runique</span></li>
+    </ol>
+</section>
+<h2>Les thèmes</h2>
+{% include "grille.html" %}
+{% if places %}
+<h2>En tête</h2>
+{% include "places.html" %}
+{% endif %}
+{% endblock %}
