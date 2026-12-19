@@ -2,7 +2,10 @@
 use runique::prelude::*;
 use serde::Serialize;
 
-use crate::technos::{INCONNUE, TECHNOS};
+use crate::{
+    entities::signalement,
+    technos::{INCONNUE, TECHNOS},
+};
 
 /// Un formulaire sans modèle : sa structure et ses champs.
 macro_rules! formulaire {
@@ -79,6 +82,9 @@ formulaire!(
     }
 );
 impl RuniqueForm for FailleForm {}
+impl FormEntity for FailleForm {
+    type Entity = signalement::Entity;
+}
 
 formulaire!(RicheForm, |form| {
     form.field(
@@ -213,7 +219,6 @@ impl InscriptionForm {
     pub async fn creer(&self, db: &ADb, activer: bool) -> Result<runique_users::Model, DbErr> {
         use sea_orm::TransactionTrait;
 
-        let maintenant = Utc::now().naive_utc();
         let compte = runique_users::ActiveModel {
             username: Set(self.cleaned::<String>("username").unwrap_or_default()),
             email: Set(self.cleaned::<String>("email").unwrap_or_default()),
@@ -222,8 +227,6 @@ impl InscriptionForm {
             is_superuser: Set(false),
             is_dirigeant: Set(false),
             is_admin: Set(false),
-            created_at: Set(Some(maintenant)),
-            updated_at: Set(Some(maintenant)),
             ..Default::default()
         };
         let txn = TransactionTrait::begin(db).await?;

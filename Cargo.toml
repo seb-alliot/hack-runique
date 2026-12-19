@@ -17,8 +17,6 @@ runique = { git = "https://github.com/seb-alliot/runique", branch = "main", feat
 
 serde = { version = "1", features = ["derive"] }
 chrono = "0.4"
-# Le prélude de Runique fournit `Hmac` mais pas `KeyInit`, nécessaire pour la clé.
-hmac = "0.13"
 
 # Versions exactes avec lesquelles Runique est construit.
 sea-orm = "=2.0.4"

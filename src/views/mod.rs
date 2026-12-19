@@ -11,7 +11,7 @@ use crate::{entities::joueur, progression};
 pub async fn joueur_connecte(request: &Request) -> AppResult<Option<joueur::Model>> {
     match request.user.as_ref() {
         Some(compte) => Ok(Some(
-            progression::joueur_du_compte(&request.engine.db, compte.id).await?,
+            progression::joueur_du_compte(request.db(), compte.id).await?,
         )),
         None => Ok(None),
     }

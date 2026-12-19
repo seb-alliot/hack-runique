@@ -45,7 +45,6 @@ pub async fn jouer(
     partie: partie::Model,
 ) -> AppResult<Option<Response>> {
     let theme = niveau.theme.as_str();
-    let db = request.engine.db.clone();
     context_update!(request => {
         "essai_form" => &serde_json::Value::Null,
         "multipart" => &false,
@@ -69,8 +68,9 @@ pub async fn jouer(
             let Some(suite) = request.get_query("suite").map(str::to_string) else {
                 return Ok(None);
             };
-            progression::compter_essai(&db, partie, None).await?;
-            progression::garder_tentative(&db, joueur.id, niveau.id, &suite, Suite::Ratee).await?;
+            progression::compter_essai(request.db(), partie, None).await?;
+            progression::garder_tentative(request.db(), joueur.id, niveau.id, &suite, Suite::Ratee)
+                .await?;
             // Vraie redirection : le middleware de Runique juge l'adresse.
             return Ok(Some(vers(&suite)));
         }
@@ -93,8 +93,9 @@ pub async fn jouer(
             Suite::Ratee
         };
         let attaque = essai.passe.then_some(essai.saisie.as_str());
-        progression::compter_essai(&db, partie, attaque).await?;
-        progression::garder_tentative(&db, joueur.id, niveau.id, &essai.saisie, suite).await?;
+        progression::compter_essai(request.db(), partie, attaque).await?;
+        progression::garder_tentative(request.db(), joueur.id, niveau.id, &essai.saisie, suite)
+            .await?;
         sortie = essai.sortie;
     }
     context_update!(request => {
@@ -150,9 +151,8 @@ async fn sql(request: &mut Request) -> AppResult<Option<Essai>> {
     let (form, essai) = match ValidationForm::try_form(form, request).await {
         Ok(valide) => {
             let nom = valide.cleaned::<String>("saisie").unwrap_or_default();
-            let db = request.engine.db.clone();
             let trouves = search!(coffre::Entity => Nom eq nom.as_str(), Ouvert eq true)
-                .all(&db)
+                .all(request.db())
                 .await?;
             let noms: Vec<&str> = trouves.iter().map(|c| c.nom.as_str()).collect();
             let essai = Essai {

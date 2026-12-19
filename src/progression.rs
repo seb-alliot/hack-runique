@@ -34,7 +34,7 @@ const TENTATIVES_MAX: u64 = 200;
 /// Complète la base au démarrage : ce qui existe déjà n'est pas modifié, les
 /// textes corrigés dans l'administration restent. Seul `ENONCE_PERIME` change.
 pub async fn preparer<C: ConnectionTrait>(db: &C) -> Result<(), DbErr> {
-    let connus = niveau::Entity::find().all(db).await?;
+    let connus = search!(niveau::Entity).into_select().all(db).await?;
     let connu = |theme: &str, numero: i32| {
         connus
             .iter()
@@ -84,7 +84,7 @@ pub async fn preparer<C: ConnectionTrait>(db: &C) -> Result<(), DbErr> {
         }
     }
 
-    let coffres = coffre::Entity::find().all(db).await?;
+    let coffres = search!(coffre::Entity).into_select().all(db).await?;
     let mut attendus = vec![(COFFRE_DEMO, "Rien à cacher ici.".to_string(), true)];
     for (nom, theme) in COFFRES_FERMES {
         attendus.push((nom, drapeaux::flag_commun(theme), false));
@@ -148,16 +148,11 @@ pub async fn joueur_du_compte(db: &ADb, compte: Pk) -> Result<joueur::Model, DbE
 
 /// Les niveaux ouverts d'un thème, ou de tous, dans l'ordre.
 pub async fn niveaux(db: &ADb, theme: Option<&str>) -> Result<Vec<niveau::Model>, DbErr> {
-    let requete = search!(niveau::Entity => Ouvert eq true).order_by_asc(niveau::Column::Numero);
-    match theme {
-        Some(theme) => {
-            requete
-                .filter(niveau::Column::Theme.eq(theme))
-                .all(db)
-                .await
-        }
-        None => requete.all(db).await,
-    }
+    let requete = match theme {
+        Some(theme) => search!(niveau::Entity => Ouvert eq true, Theme eq theme, asc Numero),
+        None => search!(niveau::Entity => Ouvert eq true, asc Numero),
+    };
+    requete.all(db).await
 }
 
 /// Les parties d'un joueur, par niveau.
@@ -272,12 +267,15 @@ pub async fn garder_tentative(
     .insert(db)
     .await?;
 
-    let de_trop = search!(tentative::Entity => JoueurId eq joueur, NiveauId eq niveau)
-        .filter(tentative::Column::Suite.eq(suite.clone()))
-        .order_by_desc(tentative::Column::Id)
-        .offset(TENTATIVES_MAX)
-        .first(db)
-        .await?;
+    let de_trop = search!(tentative::Entity =>
+        JoueurId eq joueur,
+        NiveauId eq niveau,
+        Suite eq suite.clone(),
+        desc Id
+    )
+    .offset(TENTATIVES_MAX)
+    .first(db)
+    .await?;
     if let Some(de_trop) = de_trop {
         tentative::Entity::delete_many()
             .filter(tentative::Column::JoueurId.eq(joueur))
@@ -322,20 +320,20 @@ pub async fn classement(db: &ADb, moi: Option<Pk>) -> Result<Vec<Place>, DbErr> 
         .into_iter()
         .map(|j| j.id)
         .collect();
-    let totaux: Vec<(Pk, i64, i64)> = partie::Entity::find()
-        .select_only()
-        .column(partie::Column::JoueurId)
-        .column_as(partie::Column::Points.sum(), "total")
-        .column_as(partie::Column::Id.count(), "reussis")
-        .filter(partie::Column::ReussieLe.is_not_null())
-        .filter(partie::Column::JoueurId.is_not_in(caches))
-        .group_by(partie::Column::JoueurId)
-        .order_by_desc(partie::Column::Points.sum())
-        .order_by_asc(partie::Column::ReussieLe.max())
-        .limit(PLACES)
-        .into_tuple()
-        .all(db)
-        .await?;
+    let totaux: Vec<(Pk, i64, i64)> =
+        search!(partie::Entity => ReussieLe not_null, JoueurId not_in (caches))
+            .into_select()
+            .select_only()
+            .column(partie::Column::JoueurId)
+            .column_as(partie::Column::Points.sum(), "total")
+            .column_as(partie::Column::Id.count(), "reussis")
+            .group_by(partie::Column::JoueurId)
+            .order_by_desc(partie::Column::Points.sum())
+            .order_by_asc(partie::Column::ReussieLe.max())
+            .limit(PLACES)
+            .into_tuple()
+            .all(db)
+            .await?;
     let pseudos = pseudos(db, totaux.iter().map(|(id, _, _)| *id).collect()).await?;
     Ok(totaux
         .into_iter()
@@ -368,13 +366,16 @@ pub async fn meilleurs_temps(db: &ADb, niveau: Pk, moi: Pk) -> Result<Vec<Temps>
             .into_iter()
             .map(|j| (j.id, j.pseudo))
             .collect();
-    let lignes = search!(partie::Entity => NiveauId eq niveau)
-        .filter(partie::Column::ReussieLe.is_not_null())
-        .filter(partie::Column::JoueurId.is_in(inscrits.keys().copied()))
-        .order_by_asc(partie::Column::Duree)
-        .limit(10)
-        .all(db)
-        .await?;
+    let ids: Vec<Pk> = inscrits.keys().copied().collect();
+    let lignes = search!(partie::Entity =>
+        NiveauId eq niveau,
+        ReussieLe not_null,
+        JoueurId in (ids),
+        asc Duree
+    )
+    .limit(10)
+    .all(db)
+    .await?;
     Ok(lignes
         .into_iter()
         .enumerate()

@@ -7,6 +7,8 @@ use std::{
 
 use runique::{
     auth::{LoginGuard, Rang, permissions::user_groups},
+    context,
+    macros::helper::ContextBuilder,
     prelude::{
         runique_users::{Column as CompteColonne, Entity as Compte},
         *,
@@ -69,9 +71,7 @@ fn cle_de_connexion(identifiant: &str, ip: IpAddr) -> String {
             format!("{:x}:{:x}:{:x}:{:x}", s[0], s[1], s[2], s[3])
         }
     };
-    let compte: String = identifiant
-        .trim()
-        .to_lowercase()
+    let compte: String = LoginGuard::effective_key(identifiant, &reseau)
         .chars()
         .take(100)
         .collect();
@@ -118,12 +118,13 @@ async fn supprimer_jamais_actives(db: &DatabaseConnection) -> Result<u64, DbErr>
 /// ou un groupe, dont la connexion à l'administration n'est pas notée.
 async fn supprimer_abandonnes(db: &DatabaseConnection) -> Result<u64, DbErr> {
     let limite = Utc::now().naive_utc() - ABANDON;
-    let revenus = joueur::Entity::find()
+    let revenus = search!(joueur::Entity => DerniereConnexion gte limite)
+        .into_select()
         .select_only()
         .column(joueur::Column::CompteId)
-        .filter(joueur::Column::DerniereConnexion.gte(limite))
         .into_query();
-    let en_groupe = user_groups::Entity::find()
+    let en_groupe = search!(user_groups::Entity)
+        .into_select()
         .select_only()
         .column(user_groups::Column::UserId)
         .into_query();
@@ -155,11 +156,10 @@ pub async fn inscription(mut request: Request) -> AppResult<Response> {
     // Sans mailer, personne ne recevrait le lien : le compte est actif de suite.
     let par_courriel = mailer_configured();
     if par_courriel {
-        let db = request.engine.db.clone();
         let identifiant = form.cleaned::<String>("username").unwrap_or_default();
         let courriel = form.cleaned::<String>("email").unwrap_or_default();
         if est_retenu(&identifiant)
-            || BuiltinUserEntity::find_by_username(&db, &identifiant)
+            || BuiltinUserEntity::find_by_username(request.db(), &identifiant)
                 .await
                 .is_some()
         {
@@ -169,14 +169,14 @@ pub async fn inscription(mut request: Request) -> AppResult<Response> {
         }
         // La page répond comme pour un compte créé. Seul le propriétaire du
         // courriel apprend qu'il est déjà inscrit.
-        if let Some(compte) = BuiltinUserEntity::find_by_email(&db, &courriel).await {
+        if let Some(compte) = BuiltinUserEntity::find_by_email(request.db(), &courriel).await {
             retenir(&identifiant);
             prevenir_deja_inscrit(&request, &compte).await?;
             success!(request.notices => COMPTE_CREE);
             return Ok(vers("/connexion"));
         }
     }
-    let compte = match form.creer(&request.engine.db, !par_courriel).await {
+    let compte = match form.creer(request.db(), !par_courriel).await {
         Ok(compte) => compte,
         // Pris entre la vérification et l'écriture : ne pas dire lequel des deux.
         Err(e)
@@ -206,54 +206,62 @@ pub async fn inscription(mut request: Request) -> AppResult<Response> {
 }
 
 async fn envoyer_activation(request: &Request, compte: &runique_users::Model) -> AppResult<()> {
-    let echec = |message: &str| {
-        Box::new(AppError::new(ErrorContext::generic(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            message,
-        )))
-    };
-    let jeton = reset_token::generate(&request.engine.db, compte.id, JOUR)
+    let jeton = reset_token::generate(request.db(), compte.id, JOUR)
         .await
         .map_err(|_| echec("jeton d'activation non créé"))?;
+    envoyer(
+        request,
+        compte,
+        "Activez votre compte hack-runique",
+        "courriels/activation.html",
+        context! { "jeton" => &jeton },
+    )
+    .await
+}
+
+async fn prevenir_deja_inscrit(request: &Request, compte: &runique_users::Model) -> AppResult<()> {
+    envoyer(
+        request,
+        compte,
+        "Vous avez déjà un compte hack-runique",
+        "courriels/deja_inscrit.html",
+        context! {},
+    )
+    .await
+}
+
+/// Envoie un gabarit au titulaire du compte. Un envoi raté est journalisé, et
+/// la page répond comme d'habitude.
+async fn envoyer(
+    request: &Request,
+    compte: &runique_users::Model,
+    sujet: &str,
+    gabarit: &str,
+    contexte: ContextBuilder,
+) -> AppResult<()> {
     let base = request
         .public_url()
         .ok_or_else(|| echec("adresse publique absente"))?;
-    let envoi = Email::new()
+    let courriel = Email::new()
         .to(compte.email.clone())
-        .subject("Activez votre compte hack-runique")
-        .html(format!(
-            "<p>Bonjour,</p><p><a href=\"{base}/activer/{jeton}\">Activer mon compte</a></p>\
-             <p>Ce lien est valable 24 heures. Sans activation, le compte est ensuite supprimé.</p>"
-        ))
-        .send()
-        .await;
-    if let Err(e) = envoi {
-        tracing::error!(erreur = %e, "courriel d'activation non envoyé");
+        .subject(sujet)
+        .template(
+            &request.engine.tera,
+            gabarit,
+            contexte.add("base", &base).into(),
+        )
+        .map_err(|e| echec(&e))?;
+    if let Err(e) = courriel.send().await {
+        tracing::error!(erreur = %e, gabarit, "courriel non envoyé");
     }
     Ok(())
 }
 
-async fn prevenir_deja_inscrit(request: &Request, compte: &runique_users::Model) -> AppResult<()> {
-    let base = request.public_url().ok_or_else(|| {
-        Box::new(AppError::new(ErrorContext::generic(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "adresse publique absente",
-        )))
-    })?;
-    let envoi = Email::new()
-        .to(compte.email.clone())
-        .subject("Vous avez déjà un compte hack-runique")
-        .html(format!(
-            "<p>Bonjour,</p><p>Une inscription vient d'être demandée avec votre adresse, qui a déjà un compte. Rien n'a changé.</p>\
-             <p>Si c'était vous : <a href=\"{base}/connexion\">connectez-vous</a>, ou <a href=\"{base}/forgot-password\">changez votre mot de passe</a> si vous l'avez oublié. \
-             Sinon, ignorez ce message.</p>"
-        ))
-        .send()
-        .await;
-    if let Err(e) = envoi {
-        tracing::error!(erreur = %e, "courriel « déjà inscrit » non envoyé");
-    }
-    Ok(())
+fn echec(message: &str) -> Box<AppError> {
+    Box::new(AppError::new(ErrorContext::generic(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        message,
+    )))
 }
 
 /// Connecte, puis montre au joueur le pseudo qui lui a été donné.
@@ -262,16 +270,15 @@ async fn ouvrir_session(request: &Request, compte: &runique_users::Model) -> App
         warning!(request.notices => "Compte prêt : connectez-vous.");
         return Ok(vers("/connexion"));
     }
-    let joueur = progression::joueur_du_compte(&request.engine.db, compte.id).await?;
-    progression::noter_connexion(&request.engine.db, joueur.id).await?;
+    let joueur = progression::joueur_du_compte(request.db(), compte.id).await?;
+    progression::noter_connexion(request.db(), joueur.id).await?;
     success!(request.notices => format!("Bienvenue, {}. Ce pseudo se change dans le profil.", joueur.pseudo));
     Ok(vers("/themes"))
 }
 
 pub async fn activer(Path(jeton): Path<String>, request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
-    if let Some(id) = reset_token::consume(&db, &jeton).await
-        && let Some(compte) = BuiltinUserEntity::activate_account(&db, id).await?
+    if let Some(id) = reset_token::consume(request.db(), &jeton).await
+        && let Some(compte) = BuiltinUserEntity::activate_account(request.db(), id).await?
     {
         return ouvrir_session(&request, &compte).await;
     }
@@ -302,7 +309,7 @@ pub async fn connexion(
             "Trop d'échecs. Réessayez dans {} min.",
             reste.div_ceil(60).max(1)
         )
-    } else if let Some(compte) = authenticate_user(&request.engine.db, &identifiant, &passe).await {
+    } else if let Some(compte) = authenticate_user(request.db(), &identifiant, &passe).await {
         GARDE.record_success(&cle);
         return ouvrir_session(&request, &compte).await;
     } else {
@@ -337,13 +344,10 @@ pub async fn profil(mut request: Request) -> AppResult<Response> {
     let profil_form = match ValidationForm::try_form(profil_form, &request).await {
         Ok(valide) => {
             let mut form = valide.into_form();
-            match enregistrer_profil(&request.engine.db, joueur, &form).await {
+            match enregistrer_profil(request.db(), joueur, &form).await {
                 Ok(()) => {
                     success!(request.notices => "Profil enregistré.");
                     return Ok(vers("/profil"));
-                }
-                Err(e) if matches!(e.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
-                    erreur(form.forms_mut(), "pseudo", "Ce pseudo est déjà pris.");
                 }
                 Err(e) => form.forms_mut().database_error(&e),
             }
@@ -395,7 +399,7 @@ async fn supprimer(
     let Some(connecte) = request.user.as_ref() else {
         return Ok(Ok(vers("/connexion")));
     };
-    let db = &request.engine.db;
+    let db = request.db();
     let passe = form.cleaned::<String>("password").unwrap_or_default();
     let compte = authenticate_user(db, &connecte.username, &passe)
         .await

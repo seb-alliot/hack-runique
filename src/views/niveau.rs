@@ -25,15 +25,14 @@ pub async fn niveau(
     Path((slug, numero)): Path<(String, i32)>,
     mut request: Request,
 ) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let Some(joueur) = joueur_connecte(&request).await? else {
         info!(request.notices => "Connectez-vous : chaque joueur a ses propres flags.");
         return Ok(vers("/connexion"));
     };
 
     // Récupération
-    let niveaux = progression::niveaux(&db, Some(&slug)).await?;
-    let mut parties = progression::parties(&db, joueur.id).await?;
+    let niveaux = progression::niveaux(request.db(), Some(&slug)).await?;
+    let mut parties = progression::parties(request.db(), joueur.id).await?;
     let trouve = niveaux.iter().find(|n| n.numero == numero);
     let (Some(theme), Some(niveau)) = (catalogue::theme(&slug), trouve) else {
         return Err(introuvable(&request));
@@ -44,7 +43,7 @@ pub async fn niveau(
     }
     let partie = match parties.remove(&niveau.id) {
         Some(partie) => partie,
-        None => progression::commencer(&db, joueur.id, niveau.id).await?,
+        None => progression::commencer(request.db(), joueur.id, niveau.id).await?,
     };
 
     // Le flag
@@ -54,7 +53,7 @@ pub async fn niveau(
             let mut form = valide.into_form();
             let saisi = form.cleaned::<String>("flag").unwrap_or_default();
             if drapeaux::est_bon(&saisi, joueur.id, &slug, numero, niveau.runique) {
-                if progression::reussir(&db, &partie, niveau.points).await? {
+                if progression::reussir(request.db(), &partie, niveau.points).await? {
                     success!(request.notices => format!("Niveau réussi : {} points.", niveau.points));
                 }
                 let suivant = niveaux.iter().find(|n| n.numero > numero);
@@ -84,7 +83,7 @@ pub async fn niveau(
         cookie = niveau_cassable(&mut request, &joueur, niveau, partie).await?;
     }
 
-    let temps = progression::meilleurs_temps(&db, niveau.id, joueur.id).await?;
+    let temps = progression::meilleurs_temps(request.db(), niveau.id, joueur.id).await?;
     context_update!(request => {
         "title" => &niveau.titre,
         "theme" => theme,
@@ -177,8 +176,7 @@ async fn niveau_cassable(
             return Err(introuvable(request));
         };
         let attaque = issue.gagne.then(|| decrire(&saisie));
-        let db = request.engine.db.clone();
-        progression::compter_essai(&db, partie, attaque.as_deref()).await?;
+        progression::compter_essai(request.db(), partie, attaque.as_deref()).await?;
         if issue.gagne {
             flag = drapeaux::flag(joueur.id, theme, numero);
         }
@@ -256,9 +254,14 @@ async fn signaler(
     let form = match ValidationForm::try_form(form, request).await {
         Ok(valide) => {
             let recit = valide.cleaned::<String>("recit").unwrap_or_default();
-            let db = request.engine.db.clone();
-            progression::garder_tentative(&db, joueur.id, niveau.id, &recit, Suite::Signalee)
-                .await?;
+            progression::garder_tentative(
+                request.db(),
+                joueur.id,
+                niveau.id,
+                &recit,
+                Suite::Signalee,
+            )
+            .await?;
             success!(request.notices => "Signalement enregistré. L'attaque sera rejouée ; si elle passe, vous aurez le flag.");
             return Ok(Some(vers(&format!(
                 "/themes/{}/{}",

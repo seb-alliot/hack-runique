@@ -7,6 +7,7 @@ use runique::{
     admin::AdminSite,
     app::{builder::RuniqueAppBuilder, staging::AdminStaging},
     auth::permissions::{group, group_rights, user_groups},
+    config::env::env_flag,
     middleware::rate_limit::RateLimiter,
     prelude::{
         runique_users::{ActiveModel as NouveauCompte, Entity as Compte},
@@ -25,7 +26,7 @@ const DELEGUE: (&str, &str) = ("delegue", "Delegue-Bac-1");
 const LECTRICE: (&str, &str) = ("lectrice", "Lectrice-Bac-1");
 
 pub fn demande() -> bool {
-    std::env::var("HACK_BAC").is_ok_and(|valeur| valeur == "1")
+    env_flag("HACK_BAC", false)
 }
 
 /// Le contenu de `bac.env`, écrit par `lancer.sh` : les deux flags déjà
@@ -107,7 +108,7 @@ async fn preparer(
     flag_delegation: &str,
     flag_admin: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if Compte::find().count(db).await? > 0 {
+    if search!(Compte).into_select().count(db).await? > 0 {
         return Err("HACK_BAC=1 demande une base vide, sans aucun compte".into());
     }
 

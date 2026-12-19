@@ -1336,7 +1336,7 @@ dependencies = [
 [[package]]
 name = "derive_form"
 version = "4.1.0-preview"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "dotenvy",
  "proc-macro2",
@@ -1882,7 +1882,6 @@ name = "hack"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "hmac",
  "runique",
  "sea-orm",
  "sea-orm-migration",
@@ -3859,7 +3858,7 @@ dependencies = [
 [[package]]
 name = "runique"
 version = "4.1.0-preview"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "ammonia",
  "anyhow",
@@ -3931,7 +3930,7 @@ dependencies = [
 [[package]]
 name = "runique-cli"
 version = "0.1.0"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "anyhow",
  "argon2",
@@ -3969,7 +3968,7 @@ dependencies = [
 [[package]]
 name = "runique_atomic"
 version = "0.1.0"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "indexmap",
  "runique_i18n",
@@ -3980,7 +3979,7 @@ dependencies = [
 [[package]]
 name = "runique_dsl"
 version = "0.2.0"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "proc-macro2",
  "runique_i18n",
@@ -3990,7 +3989,7 @@ dependencies = [
 [[package]]
 name = "runique_i18n"
 version = "0.1.0"
-source = "git+https://github.com/seb-alliot/runique?branch=main#a7492bef1f25ef025ff0119980af53a991c8b8ab"
+source = "git+https://github.com/seb-alliot/runique?branch=main#bc30760849654dfc6d40c1b7c7c28c51f4f549b4"
 dependencies = [
  "dotenvy",
  "serde_json",

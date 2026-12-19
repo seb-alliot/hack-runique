@@ -2,8 +2,10 @@
 //! recalcule à partir de `HACK_FLAG_KEY`.
 use std::{fmt::Display, sync::OnceLock};
 
-use hmac::{Hmac, KeyInit, Mac};
-use runique::prelude::{Pk, Sha256};
+use runique::{
+    hmac::KeyInit,
+    prelude::{Hmac, Mac, Pk, Sha256},
+};
 
 static CLE: OnceLock<String> = OnceLock::new();
 

@@ -6,7 +6,7 @@ use runique::{auth::Rang, prelude::*};
 use super::{introuvable, joueur_connecte, vers};
 use crate::{
     catalogue::{self, THEMES, Theme},
-    entities::{coffre, niveau, partie, signalement},
+    entities::{coffre, niveau, partie},
     forms::FailleForm,
     progression,
     technos::TECHNOS,
@@ -56,17 +56,16 @@ async fn parties_du_visiteur(
     Ok(match joueur_connecte(request).await? {
         Some(joueur) => (
             Some(joueur.id),
-            progression::parties(&request.engine.db, joueur.id).await?,
+            progression::parties(request.db(), joueur.id).await?,
         ),
         None => (None, HashMap::new()),
     })
 }
 
 pub async fn accueil(mut request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let (moi, parties) = parties_du_visiteur(&request).await?;
-    let niveaux = progression::niveaux(&db, None).await?;
-    let mut places = progression::classement(&db, moi).await?;
+    let niveaux = progression::niveaux(request.db(), None).await?;
+    let mut places = progression::classement(request.db(), moi).await?;
     places.truncate(5);
     context_update!(request => {
         "title" => "hack-runique",
@@ -78,9 +77,8 @@ pub async fn accueil(mut request: Request) -> AppResult<Response> {
 }
 
 pub async fn themes(mut request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let (_, parties) = parties_du_visiteur(&request).await?;
-    let niveaux = progression::niveaux(&db, None).await?;
+    let niveaux = progression::niveaux(request.db(), None).await?;
     context_update!(request => {
         "title" => "Thèmes",
         "themes" => &cartes_themes(&niveaux, &parties),
@@ -89,12 +87,11 @@ pub async fn themes(mut request: Request) -> AppResult<Response> {
 }
 
 pub async fn theme(Path(slug): Path<String>, mut request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let Some(theme) = catalogue::theme(&slug) else {
         return Err(introuvable(&request));
     };
     let (_, parties) = parties_du_visiteur(&request).await?;
-    let niveaux = progression::niveaux(&db, Some(theme.slug)).await?;
+    let niveaux = progression::niveaux(request.db(), Some(theme.slug)).await?;
     let cartes: Vec<CarteNiveau> = niveaux
         .iter()
         .map(|n| {
@@ -122,9 +119,8 @@ pub async fn theme(Path(slug): Path<String>, mut request: Request) -> AppResult<
 }
 
 pub async fn classement(mut request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let moi = joueur_connecte(&request).await?.map(|j| j.id);
-    let places = progression::classement(&db, moi).await?;
+    let places = progression::classement(request.db(), moi).await?;
     context_update!(request => {
         "title" => "Classement",
         "places" => &places,
@@ -151,22 +147,19 @@ pub async fn mentions(mut request: Request) -> AppResult<Response> {
 /// faille.
 pub async fn technologies(mut request: Request) -> AppResult<Response> {
     if let Some(joueur) = joueur_connecte(&request).await? {
-        let form: FailleForm = request.form("faille");
-        match ValidationForm::try_form(form, &request).await {
-            Ok(valide) => {
-                signalement::ActiveModel {
-                    joueur_id: Set(Some(joueur.id)),
-                    techno: Set(valide.cleaned::<String>("techno").unwrap_or_default()),
-                    recit: Set(valide.cleaned::<String>("recit").unwrap_or_default()),
-                    ..Default::default()
+        let mut form: FailleForm = request.form("faille");
+        form.add_value("joueur_id", &joueur.id.to_string());
+        let form = match ValidationForm::try_form(form, &request).await {
+            Ok(valide) => match valide.save(request.db()).await {
+                Ok(_) => {
+                    success!(request.notices => "Signalement enregistré. Merci.");
+                    return Ok(vers("/technologies"));
                 }
-                .insert(&request.engine.db)
-                .await?;
-                success!(request.notices => "Signalement enregistré. Merci.");
-                return Ok(vers("/technologies"));
-            }
-            Err(form) => context_update!(request => { "faille_form" => &form }),
-        }
+                Err(form) => form,
+            },
+            Err(form) => form,
+        };
+        context_update!(request => { "faille_form" => &form });
     }
     context_update!(request => {
         "title" => "Technologies",
@@ -178,23 +171,18 @@ pub async fn technologies(mut request: Request) -> AppResult<Response> {
 /// La cible du thème Accès. Un coffre fermé répond comme un coffre absent,
 /// sauf à un superutilisateur.
 pub async fn coffre(Path(nom): Path<String>, mut request: Request) -> AppResult<Response> {
-    let db = request.engine.db.clone();
     let superutilisateur = request
         .user
         .as_ref()
         .is_some_and(|compte| matches!(compte.rang, Rang::Superuser));
-    let trouve = if superutilisateur {
+    let recherche = if superutilisateur {
         search!(coffre::Entity => Nom eq nom.as_str())
-            .first(&db)
-            .await?
     } else {
         search!(coffre::Entity => Nom eq nom.as_str(), Ouvert eq true)
-            .first(&db)
-            .await?
     };
-    let Some(coffre) = trouve else {
-        return Err(introuvable(&request));
-    };
+    let coffre = recherche
+        .get_or_404(request.db(), &request, "Coffre introuvable")
+        .await?;
     context_update!(request => {
         "title" => "Coffre",
         "coffre" => &coffre,
