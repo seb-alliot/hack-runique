@@ -1,12 +1,14 @@
 use runique::prelude::*;
 
 mod admin;
+mod bac;
 mod catalogue;
 mod drapeaux;
 mod entities;
 mod failles;
 mod forms;
 mod progression;
+mod sauvegarde;
 mod technos;
 mod url;
 mod views;
@@ -18,8 +20,18 @@ pub const ADRESSE: &str = "https://hack-runique.com";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // `lancer.sh` écrit cette sortie dans `bac.env` : rien d'autre ne s'affiche.
+    if std::env::args().nth(1).as_deref() == Some("bac-env") {
+        drapeaux::charger_cle()?;
+        print!("{}", bac::reglages());
+        return Ok(());
+    }
+
     password_init(PasswordConfig::auto_with(Manual::Argon2));
     let config = RuniqueConfig::from_env();
+    if bac::demande() {
+        return bac::lancer(config).await;
+    }
     drapeaux::charger_cle()?;
 
     let db = DatabaseConfig::from_env()?.build().connect().await?;
@@ -27,6 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     cacher_le_fichier_prive()?;
     views::runique_reel::demarrer_nettoyage();
     views::compte::demarrer_nettoyage(db.clone());
+    sauvegarde::demarrer(db.clone());
 
     builder::new(config)
         .routes(url::routes())

@@ -465,7 +465,7 @@ pub const THEMES: &[Theme] = &[
         titre: "Administration",
         resume: "Entrer là où le public ne va pas.",
         protection: "L'administration de Runique vérifie le rang, le droit sur chaque ressource et le jeton CSRF, avec une limite d'essais à la connexion.",
-        defi: "L'administration de ce site est la vraie, à l'adresse `/administration/`. Le flag est dans le coffre `forteresse`.",
+        defi: "Une administration Runique vous attend à part, sur [bac.hack-runique.com](https://bac.hack-runique.com/administration/). Elle est remise à zéro toutes les heures. Le flag est dans le coffre `forteresse`. Les deux comptes donnés au thème Délégation n'ont pas le droit de le lire.",
         niveaux: &[
             Fiche {
                 titre: "La page cachée",
@@ -490,9 +490,9 @@ pub const THEMES: &[Theme] = &[
         slug: "delegation",
         titre: "Délégation",
         resume: "Obtenir un droit que personne ne vous a donné.",
-        // Le dernier niveau attend une administration à part, sans vrai compte.
-        protection: "",
-        defi: "",
+        protection: "Un administrateur ne donne que les droits qu'il a lui-même, et à un groupe dont il répond. Runique règle les droits par table et par colonne, et les relit en base à chaque requête.",
+        // Les comptes sont créés par `bac.rs`.
+        defi: "Une administration Runique vous attend à part, sur [bac.hack-runique.com](https://bac.hack-runique.com/administration/). Elle est remise à zéro toutes les heures. Deux comptes sont à vous : `delegue` (mot de passe `Delegue-Bac-1`), administrateur et responsable du groupe `lecteurs`, et `lectrice` (mot de passe `Lectrice-Bac-1`), membre de ce groupe. Tous deux voient les coffres, mais pas la colonne `secret`. Le flag est dans celle du coffre `tresor`.",
         niveaux: &[
             Fiche {
                 titre: "Donner ce qu'on n'a pas",

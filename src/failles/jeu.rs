@@ -361,13 +361,23 @@ fn redirige(numero: i32, suite: &str) -> Issue {
 }
 
 fn courrier(numero: i32, hote_transmis: Option<&str>) -> Issue {
-    let hote = match hote_transmis.map(str::trim).filter(|h| !h.is_empty()) {
-        Some(hote) if numero == 1 || hote.contains(HOTE) => hote,
-        Some(_) => return perdu(format!("Hôte refusé : il doit contenir {HOTE}.")),
-        None => HOTE,
-    };
-    let lien = format!("Courriel envoyé à la victime : https://{hote}/reinitialiser/…");
+    // Récupération : l'hôte transmis, nettoyé ; à défaut, le vrai hôte.
+    let hote = hote_transmis
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .unwrap_or(HOTE);
     let nom = hote.split(':').next().unwrap_or_default().to_lowercase();
+    // Validation : le niveau 1 exige un domaine bien formé — un `foo` isolé ne
+    // mène nulle part, donc n'est pas une attaque. Le niveau 2 exige en plus
+    // que le vrai hôte figure dans l'hôte transmis.
+    if numero == 1 {
+        if !hote_bien_forme(&nom) {
+            return perdu("Hôte refusé : ce n'est pas un domaine.".to_string());
+        }
+    } else if !hote.contains(HOTE) {
+        return perdu(format!("Hôte refusé : il doit contenir {HOTE}."));
+    }
+    let lien = format!("Courriel envoyé à la victime : https://{hote}/reinitialiser/…");
     if nom == HOTE || nom == format!("www.{HOTE}") {
         perdu(lien)
     } else {
@@ -375,6 +385,19 @@ fn courrier(numero: i32, hote_transmis: Option<&str>) -> Issue {
             "{lien}\nLa victime a cliqué : son jeton est parti sur {nom}."
         ))
     }
+}
+
+/// Un hôte qui ressemble à un vrai domaine : au moins deux labels séparés par
+/// des points, chacun fait de lettres, chiffres ou tirets, sans tiret au bord.
+fn hote_bien_forme(nom: &str) -> bool {
+    let labels: Vec<&str> = nom.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|label| {
+            !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
 }
 
 fn envoi(numero: i32, nom: &str, type_annonce: &str) -> Issue {
@@ -713,7 +736,12 @@ mod tests {
             jouer(theme, numero, &saisie, &decor()).unwrap().gagne
         };
         assert!(avec("hotes", 1, "pirate.example", "", ""));
+        assert!(avec("hotes", 1, "evil.com:8080", "", ""));
         assert!(!avec("hotes", 1, "hack-runique.com:443", "", ""));
+        // Un hôte mal formé ne mène nulle part : ce n'est pas une attaque.
+        assert!(!avec("hotes", 1, "foo", "", ""));
+        assert!(!avec("hotes", 1, "pirate example", "", ""));
+        assert!(!avec("hotes", 1, "-mauvais.com", "", ""));
         assert!(!avec("hotes", 2, "pirate.example", "", ""));
         assert!(avec("hotes", 2, "hack-runique.com.pirate.example", "", ""));
         assert!(avec("robots", 1, "", "203.0.113.9", ""));

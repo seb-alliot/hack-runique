@@ -1,4 +1,4 @@
-//! L'administration : c'est aussi la cible du dernier niveau du thème Admin.
+//! L'administration du site. Les joueurs attaquent celle du bac à sable.
 use runique::{
     admin::{AdminSite, ModelAdmin},
     app::staging::AdminStaging,
@@ -103,7 +103,7 @@ fn niveaux() -> ModelAdmin<niveau::Entity> {
         })
 }
 
-fn coffres() -> ModelAdmin<coffre::Entity> {
+pub fn coffres() -> ModelAdmin<coffre::Entity> {
     use coffre::Column::*;
     ModelAdmin::new()
         .title("Coffres")

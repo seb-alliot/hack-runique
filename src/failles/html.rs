@@ -60,11 +60,26 @@ fn balises(html: &str) -> Vec<Balise> {
             continue;
         }
         // Une balise jamais fermée est ignorée par le navigateur.
-        let Some((balise, suite)) = lire_balise(reste) else {
+        let Some((mut balise, suite)) = lire_balise(reste) else {
             break;
         };
+        // Le corps d'un script va jusqu'à `</script>` : à l'intérieur, rien
+        // n'est une balise. Sans fermeture, le navigateur exécute la suite.
+        if balise.nom == "script" {
+            match fin_script(suite) {
+                Some(fin) => {
+                    balise.contenu = suite[..fin].to_string();
+                    reste = &suite[fin + "</script>".len()..];
+                }
+                None => {
+                    balise.contenu = suite.to_string();
+                    reste = "";
+                }
+            }
+        } else {
+            reste = suite;
+        }
         trouvees.push(balise);
-        reste = suite;
     }
     trouvees
 }
@@ -72,6 +87,17 @@ fn balises(html: &str) -> Vec<Balise> {
 struct Balise {
     nom: String,
     attributs: Vec<(String, String)>,
+    /// Le texte entre `<script …>` et `</script>` ; vide pour toute autre balise.
+    contenu: String,
+}
+
+/// L'indice de `</script>` dans `texte`, la casse ignorée.
+fn fin_script(texte: &str) -> Option<usize> {
+    let cible = b"</script>";
+    texte
+        .as_bytes()
+        .windows(cible.len())
+        .position(|fenetre| fenetre.eq_ignore_ascii_case(cible))
 }
 
 impl Balise {
@@ -84,7 +110,18 @@ impl Balise {
 
     fn execute(&self) -> Option<String> {
         if self.nom == "script" {
-            return Some("une balise <script>".to_string());
+            // Une vraie injection : un corps ou un `src`, et un `type` que le
+            // navigateur exécute. Une balise vide ou inerte ne compte pas.
+            let type_executable = self.attribut("type").map_or(true, |t| {
+                matches!(
+                    t.trim().to_ascii_lowercase().as_str(),
+                    "" | "text/javascript" | "application/javascript" | "module"
+                )
+            });
+            let a_corps = !self.contenu.trim().is_empty();
+            let a_src = self.attribut("src").is_some_and(|s| !s.trim().is_empty());
+            return (type_executable && (a_corps || a_src))
+                .then(|| "une balise <script>".to_string());
         }
         self.attributs.iter().find_map(|(nom, valeur)| {
             if nom.len() > 2 && nom.starts_with("on") && !valeur.trim().is_empty() {
@@ -112,7 +149,14 @@ fn lire_balise(texte: &str) -> Option<(Balise, &str)> {
     loop {
         reste = reste.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
         if let Some(suite) = reste.strip_prefix('>') {
-            return Some((Balise { nom, attributs }, suite));
+            return Some((
+                Balise {
+                    nom,
+                    attributs,
+                    contenu: String::new(),
+                },
+                suite,
+            ));
         }
         // Le premier caractère fait toujours partie du nom, même un `=`.
         let premier = reste.chars().next()?.len_utf8();
@@ -177,6 +221,33 @@ mod tests {
             "<é onclick=x>",
         ] {
             assert_eq!(script_execute(texte), None, "{texte}");
+        }
+    }
+
+    #[test]
+    fn le_script_exige_un_corps_executable() {
+        // Une balise <script> ne suffit pas : il faut du code à exécuter,
+        // par un corps ou un `src`, et un `type` que le navigateur lance.
+        for inerte in [
+            "<script></script>",
+            "<script>",
+            "<script>   </script>",
+            "<SCRIPT></SCRIPT>",
+            "<script type=\"text/plain\">alert(1)</script>",
+            "<script type=\"text/template\">alert(1)</script>",
+            "<script src=\"\"></script>",
+        ] {
+            assert_eq!(script_execute(inerte), None, "{inerte}");
+        }
+        for reel in [
+            "<script>alert(1)</script>",
+            "<script >var a=1;</script>",
+            "<script type=\"module\">x()</script>",
+            "<script type=\"text/javascript\">x()</script>",
+            "<script src=//exemple.fr/x.js></script>",
+            "<script src=\"/local.js\"></script>",
+        ] {
+            assert!(script_execute(reel).is_some(), "{reel}");
         }
     }
 }

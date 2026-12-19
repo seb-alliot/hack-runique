@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} · hack-runique</title>
+    <link rel="stylesheet" href='{% static "css/site.css" %}'>
+</head>
+<body>
+    <main>
+        {% messages %}
+        <div class="carte etroite">
+            <h1>Bac à sable</h1>
+            <p>Une administration Runique à attaquer, pour les derniers niveaux Administration et Délégation. Ses comptes sont faux, et tout est remis à zéro chaque heure.</p>
+            <p>Deux comptes pour le niveau Délégation :</p>
+            <table>
+                <thead><tr><th>Identifiant</th><th>Mot de passe</th></tr></thead>
+                <tbody>
+                {% for compte in comptes %}
+                    <tr><td><code>{{ compte[0] }}</code></td><td><code>{{ compte[1] }}</code></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p>Les autres joueurs s'en servent aussi et voient ce que vous y écrivez.</p>
+            <p><a class="bouton" href='{% link "admin_login" %}'>Administration</a></p>
+            <p><a href="{{ site }}/themes">Retour au site</a></p>
+        </div>
+    </main>
+</body>
+</html>

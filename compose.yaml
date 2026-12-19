@@ -28,6 +28,7 @@ services:
       DB_ENGINE: sqlite
       DB_NAME: /app/data/hack.db
       DATABASE_URL: sqlite:///app/data/hack.db?mode=rwc
+      HACK_SAUVEGARDES: /app/data/sauvegardes
     # Pour un essai par SSH, sans le tunnel. Invisible depuis le réseau local.
     ports: ["127.0.0.1:3100:3100"]
     volumes: ["donnees:/app/data"]
@@ -40,6 +41,36 @@ services:
     cpus: 1.5
     pids_limit: 256
 
+  # La fausse administration des derniers niveaux Administration et Délégation.
+  # Elle n'a ni internet, ni accès au site, ni secret : `lancer.sh` écrit
+  # `bac.env`. Elle s'arrête au bout d'une heure et repart d'une base neuve.
+  bac:
+    <<: *durci
+    image: hack-runique:latest
+    pull_policy: never
+    networks: [bac]
+    env_file: bac.env
+    environment:
+      RUNIQUE_ENV: prod
+      DEBUG: "false"
+      TIME_ZONE: Europe/Paris
+      ENFORCE_HTTPS: "true"
+      HSTS_MAX_AGE: "15552000"
+      IP_SERVER: 0.0.0.0
+      PORT: "3100"
+      DB_ENGINE: sqlite
+      DB_NAME: /app/data/bac.db
+      DATABASE_URL: sqlite:///app/data/bac.db?mode=rwc
+    command: ["sh", "-c", "rm -f /app/data/bac.db* && migration up && exec hack"]
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /app/data:size=32m,uid=10001,gid=10001,mode=0700
+      - /app/media:size=1m,uid=10001,gid=10001,mode=0700
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
+
   # Seulement avec `--profile tunnel`, une fois le domaine en place.
   tunnel:
     <<: *durci
@@ -48,6 +79,7 @@ services:
     command: tunnel --no-autoupdate run
     # TUNNEL_TOKEN, à part : le site n'a pas à le connaître.
     env_file: tunnel.env
+    networks: [hack, bac]
     depends_on: [site]
     mem_limit: 256m
     cpus: 0.5
@@ -57,6 +89,10 @@ networks:
   hack:
     driver_opts:
       com.docker.network.bridge.name: br-hack
+  bac:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-bac
 
 volumes:
   donnees:

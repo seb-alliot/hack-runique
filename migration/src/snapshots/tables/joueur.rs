@@ -18,6 +18,7 @@ async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
                     .col(ColumnDef::new(Alias::new("au_classement")).boolean().not_null().default(true))
                     .col(ColumnDef::new(Alias::new("chrono")).boolean().not_null().default(false))
                     .col(ColumnDef::new(Alias::new("cree_le")).date_time().not_null().default(Expr::current_timestamp()))
+                    .col(ColumnDef::new(Alias::new("derniere_connexion")).date_time().null())
                     .to_owned()
             )
             .await?;

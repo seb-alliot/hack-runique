@@ -8,10 +8,10 @@
 
 <h2>Données gardées</h2>
 <ul>
-    <li>Votre compte : identifiant, courriel, mot de passe haché, dates de création et d'activation.</li>
+    <li>Votre compte : identifiant, courriel, mot de passe haché, dates de création, d'activation et de dernière connexion.</li>
     <li>Votre profil de joueur : pseudo et choix d'apparaître ou non dans les classements.</li>
     <li>Vos parties : niveaux commencés et réussis, temps, essais, points, et l'attaque qui a réussi.</li>
-    <li>Sur les niveaux Runique : chaque tentative, même ratée, et les failles que vous y signalez.</li>
+    <li>Sur les niveaux Runique : vos dernières tentatives, même ratées, et les failles que vous y signalez.</li>
     <li>Les failles que vous signalez depuis la page Technologies.</li>
 </ul>
 <p>Une image envoyée dans une épreuve n'est pas gardée. N'écrivez jamais un vrai mot de passe ni une information personnelle dans une épreuve : ils seraient enregistrés avec l'attaque.</p>
@@ -37,7 +37,10 @@
     <thead><tr><th>Donnée</th><th>Durée</th></tr></thead>
     <tbody>
         <tr><td>Compte jamais activé</td><td>Supprimé après 24 heures</td></tr>
-        <tr><td>Compte activé, parties et tentatives</td><td>Jusqu'à la suppression du compte</td></tr>
+        <tr><td>Compte activé, parties et tentatives</td><td>Jusqu'à la suppression du compte, ou après deux ans sans connexion</td></tr>
+        <tr><td>Tentatives sur un niveau Runique</td><td>Les 200 dernières ratées, les 200 dernières réussies et les 200 derniers signalements, par niveau</td></tr>
+        <tr><td>Copies de sauvegarde de la base</td><td>7 jours : une donnée supprimée du site y reste jusque-là</td></tr>
+        <tr><td>Ce que vous écrivez dans le bac à sable</td><td>Une heure au plus, visible des autres joueurs</td></tr>
         <tr><td>Faille signalée depuis Technologies</td><td>Gardée sans lien avec vous après la suppression du compte</td></tr>
         <tr><td>Session d'un joueur connecté</td><td>24 heures sans activité</td></tr>
         <tr><td>Session d'un visiteur</td><td>5 minutes sans activité</td></tr>
@@ -55,6 +58,6 @@
 
 <h2>Vos droits</h2>
 <p>Vous pouvez demander l'accès à vos données, leur correction, leur effacement, leur limitation ou leur copie, et vous opposer à leur utilisation. Écrivez à l'adresse ci-dessus : la réponse arrive sous un mois.</p>
-<p>La suppression du compte se fait aussi depuis le profil, avec effet immédiat.</p>
+<p>La suppression du compte se fait aussi depuis le profil, avec effet immédiat sur le site et sous 7 jours dans les copies de sauvegarde.</p>
 <p>Si la réponse ne vous convient pas, vous pouvez saisir la <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">CNIL</a>.</p>
 {% endblock %}

@@ -7,6 +7,7 @@ mod m20261217_141526_create_niveau_table;
 mod m20261217_141526_create_partie_table;
 mod m20261217_141526_create_tentative_table;
 mod m20261217_152106_create_signalement_table;
+mod m20261217_202423_alter_joueur_table;
 
 pub struct Migrator;
 
@@ -28,6 +29,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261217_141526_create_partie_table::Migration),
             Box::new(m20261217_141526_create_tentative_table::Migration),
             Box::new(m20261217_152106_create_signalement_table::Migration),
+            Box::new(m20261217_202423_alter_joueur_table::Migration),
         ]
     }
 }

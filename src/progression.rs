@@ -23,12 +23,16 @@ const COFFRES_FERMES: [(&str, &str); 3] = [
     ("direction", "acces"),
     ("forteresse", "admin"),
 ];
+/// Un énoncé devenu faux : l'administration attaquée n'est plus celle du site.
+const ENONCE_PERIME: &str = "L'administration de ce site est la vraie, à l'adresse `/administration/`. Le flag est dans le coffre `forteresse`.";
 const PLACES: u64 = 50;
 /// Au-delà, une saisie est coupée avant d'être enregistrée.
 const SAISIE_MAX: usize = 4000;
+/// Les tentatives gardées par joueur, par niveau et par suite.
+const TENTATIVES_MAX: u64 = 200;
 
 /// Complète la base au démarrage : ce qui existe déjà n'est pas modifié, les
-/// textes corrigés dans l'administration restent.
+/// textes corrigés dans l'administration restent. Seul `ENONCE_PERIME` change.
 pub async fn preparer<C: ConnectionTrait>(db: &C) -> Result<(), DbErr> {
     let connus = niveau::Entity::find().all(db).await?;
     let connu = |theme: &str, numero: i32| {
@@ -37,6 +41,14 @@ pub async fn preparer<C: ConnectionTrait>(db: &C) -> Result<(), DbErr> {
             .any(|n| n.theme == theme && n.numero == numero)
     };
     for theme in catalogue::THEMES {
+        let perime = connus
+            .iter()
+            .find(|n| n.theme == theme.slug && n.enonce == ENONCE_PERIME);
+        if let Some(perime) = perime {
+            let mut ligne: niveau::ActiveModel = perime.clone().into();
+            ligne.enonce = Set(theme.defi.to_string());
+            ligne.update(db).await?;
+        }
         for (rang, fiche) in theme.niveaux.iter().enumerate() {
             let numero = rang as i32 + 1;
             if !connu(theme.slug, numero) {
@@ -236,7 +248,8 @@ pub async fn reussir(db: &ADb, partie: &partie::Model, points: i32) -> Result<bo
     Ok(ecrit.rows_affected == 1)
 }
 
-/// Garde une attaque contre un niveau protégé par Runique.
+/// Garde une attaque contre un niveau protégé par Runique. Les plus anciennes
+/// s'effacent, suite par suite : des ratées n'effacent pas une réussite.
 pub async fn garder_tentative(
     db: &ADb,
     joueur: Pk,
@@ -253,11 +266,42 @@ pub async fn garder_tentative(
         } else {
             saisie
         }),
-        suite: Set(suite),
+        suite: Set(suite.clone()),
         ..Default::default()
     }
     .insert(db)
     .await?;
+
+    let de_trop = search!(tentative::Entity => JoueurId eq joueur, NiveauId eq niveau)
+        .filter(tentative::Column::Suite.eq(suite.clone()))
+        .order_by_desc(tentative::Column::Id)
+        .offset(TENTATIVES_MAX)
+        .first(db)
+        .await?;
+    if let Some(de_trop) = de_trop {
+        tentative::Entity::delete_many()
+            .filter(tentative::Column::JoueurId.eq(joueur))
+            .filter(tentative::Column::NiveauId.eq(niveau))
+            .filter(tentative::Column::Suite.eq(suite))
+            .filter(tentative::Column::Id.lte(de_trop.id))
+            .exec(db)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Note le passage du joueur : un compte abandonné finit par être supprimé.
+pub async fn noter_connexion(db: &ADb, joueur: Pk) -> Result<(), DbErr> {
+    use sea_orm::sea_query::Expr;
+
+    joueur::Entity::update_many()
+        .col_expr(
+            joueur::Column::DerniereConnexion,
+            Expr::value(Utc::now().naive_utc()),
+        )
+        .filter(joueur::Column::Id.eq(joueur))
+        .exec(db)
+        .await?;
     Ok(())
 }
 
