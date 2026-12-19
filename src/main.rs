@@ -27,7 +27,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    password_init(PasswordConfig::auto_with(Manual::Argon2));
     let config = RuniqueConfig::from_env();
     if bac::demande() {
         return bac::lancer(config).await;

@@ -3,7 +3,7 @@ use runique::prelude::*;
 use serde::Serialize;
 
 use crate::{
-    entities::signalement,
+    entities::{joueur, signalement},
     technos::{INCONNUE, TECHNOS},
 };
 
@@ -135,18 +135,15 @@ formulaire!(ImageForm, |form| {
 });
 impl RuniqueForm for ImageForm {}
 
-formulaire!(ProfilForm, |form| {
-    form.field(
-        &TextField::text("pseudo")
-            .label("Pseudo affiché aux autres")
-            .required(),
-    );
-    form.field(&BooleanField::new("au_classement").label("Apparaître au classement"));
-    form.field(&BooleanField::new("chrono").label("Participer au classement des temps"));
-});
+#[form(schema = joueur, fields = [pseudo, au_classement, chrono])]
+pub struct ProfilForm;
 
 #[async_trait]
 impl RuniqueForm for ProfilForm {
+    fn customize(form: &mut Forms) {
+        form.field_label("pseudo", "Pseudo affiché aux autres");
+    }
+
     async fn clean(&mut self) -> Result<(), StrMap> {
         let pseudo = self.cleaned::<String>("pseudo").unwrap_or_default();
         nom_valide(pseudo.trim(), 30)
